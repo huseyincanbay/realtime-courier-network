@@ -24,6 +24,15 @@ export interface OrderPayload {
   pickupLng: number;
 }
 
+interface ParkedOrder {
+  payload: OrderPayload;
+  attemptNumber: number;
+  since: number;
+}
+
+const PARKED_SCAN = 5;
+const PARKED_MAX_MS = 120000;
+
 function violates(err: unknown, index: string): boolean {
   return (
     err instanceof QueryFailedError &&
@@ -63,6 +72,19 @@ export class DispatchService {
   }
 
   private async decide(payload: OrderPayload, attemptNumber: number): Promise<void> {
+    const { assigned, found } = await this.tryAssign(payload, attemptNumber);
+    if (assigned) return;
+    if (attemptNumber < this.config.get('app').maxAttempts) {
+      await this.retryLater(payload, attemptNumber, found);
+    } else {
+      await this.fail(payload.orderId, attemptNumber, found);
+    }
+  }
+
+  private async tryAssign(
+    payload: OrderPayload,
+    attemptNumber: number,
+  ): Promise<{ assigned: boolean; found: number }> {
     const cfg = this.config.get('app');
     const radius = Math.min(
       cfg.baseRadiusM * Math.pow(1.5, attemptNumber - 1),
@@ -88,14 +110,9 @@ export class DispatchService {
         await this.lock.releaseCourier(c.courierId, payload.orderId);
         throw err;
       }
-      return;
+      return { assigned: true, found: candidates.length };
     }
-
-    if (attemptNumber < cfg.maxAttempts) {
-      await this.retryLater(payload, attemptNumber, candidates.length);
-    } else {
-      await this.fail(payload.orderId, attemptNumber, candidates.length);
-    }
+    return { assigned: false, found: candidates.length };
   }
 
   async release(orderId: string, status: 'cancelled' | 'delivered'): Promise<void> {
@@ -114,6 +131,31 @@ export class DispatchService {
     this.logger.log(
       `Order ${orderId} ${status} — ${row?.courier_id ? 'courier released' : 'no courier held'}`,
     );
+    await this.serveParked();
+  }
+
+  private async serveParked(): Promise<void> {
+    const kept: ParkedOrder[] = [];
+    try {
+      for (let tries = 0; tries < PARKED_SCAN; tries++) {
+        const next = await this.lock.unpark<ParkedOrder>();
+        if (!next) break;
+        if (Date.now() - next.since > PARKED_MAX_MS) continue;
+        if (await this.alreadyHandled(next.payload.orderId, next.attemptNumber)) continue;
+        try {
+          if ((await this.tryAssign(next.payload, next.attemptNumber)).assigned) {
+            this.logger.log(`Order ${next.payload.orderId} taken from the waiting list`);
+            break;
+          }
+          kept.push(next);
+        } catch (err) {
+          if (!violates(err, ONE_OUTCOME_PER_ATTEMPT)) throw err;
+        }
+      }
+    } catch (err) {
+      this.logger.warn(`Waiting list not served: ${(err as Error).message}`);
+    }
+    for (const order of kept) await this.lock.park(order, order.since).catch(() => undefined);
   }
 
   private async restoreLock(courierId: string, orderId: string): Promise<void> {
@@ -226,6 +268,8 @@ export class DispatchService {
     this.logger.log(
       `Order ${payload.orderId} no courier — retry ${attemptNumber + 1} scheduled (30s)`,
     );
+    const parked: ParkedOrder = { payload, attemptNumber: attemptNumber + 1, since: Date.now() };
+    await this.lock.park(parked, parked.since).catch(() => undefined);
   }
 
   private async log(

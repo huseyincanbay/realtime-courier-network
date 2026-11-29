@@ -2,6 +2,8 @@ import { Injectable, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import Redis from 'ioredis';
 
+const WAITING = 'dispatch:waiting';
+
 @Injectable()
 export class RedisLockService implements OnModuleDestroy {
   private readonly client: Redis;
@@ -35,6 +37,15 @@ export class RedisLockService implements OnModuleDestroy {
 
   async releaseCourier(courierId: string, orderId: string): Promise<void> {
     await this.client.eval(this.releaseScript, 1, `lock:courier:${courierId}`, orderId);
+  }
+
+  async park(order: object, since: number): Promise<void> {
+    await this.client.zadd(WAITING, since, JSON.stringify(order));
+  }
+
+  async unpark<T>(): Promise<T | null> {
+    const [member] = await this.client.zpopmin(WAITING);
+    return member ? (JSON.parse(member) as T) : null;
   }
 
   async isOnline(courierId: string): Promise<boolean> {
