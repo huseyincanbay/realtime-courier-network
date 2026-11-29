@@ -1,6 +1,7 @@
 {
   "scenario": {
     "name": "retry-storm",
+    "description": "every order sent three times under one idempotency key",
     "seed": 23,
     "warmup_s": 6,
     "drain_s": 35,
@@ -28,8 +29,8 @@
     "faults": []
   },
   "run": {
-    "started_at": "2026-11-28T15:52:26+00:00",
-    "commit": "efafc0e",
+    "started_at": "2026-11-28T19:50:55+00:00",
+    "commit": "d474b15",
     "host": {
       "cpus": 10,
       "memory_gb": 7.7,
@@ -44,9 +45,9 @@
     "accepted": 63,
     "schedule_lag_ms": {
       "count": 63,
-      "p50": 1.8,
-      "p95": 6.0,
-      "max": 6.2
+      "p50": 1.9,
+      "p95": 5.1,
+      "max": 6.3
     }
   },
   "orders": {
@@ -57,43 +58,43 @@
     "pending": 0,
     "in_progress": 0,
     "assignment_rate": 1.0,
-    "assigned_on_first_attempt": 63
+    "assigned_on_first_attempt": 62
   },
   "time_to_assign_s": {
     "count": 63,
-    "p50": 0.01,
-    "p95": 0.073,
-    "max": 0.099
+    "p50": 0.009,
+    "p95": 0.077,
+    "max": 30.039
   },
   "pickup_distance_m": {
     "count": 63,
-    "p50": 613.0,
-    "p95": 2585.0,
+    "p50": 618.0,
+    "p95": 2474.0,
     "max": 3437.0
   },
   "order_to_delivery_s": {
     "count": 63,
-    "p50": 23.099,
-    "p95": 42.377,
-    "max": 44.808
+    "p50": 23.435,
+    "p95": 35.734,
+    "max": 65.234
   },
   "outbox_publish_lag_s": {
     "orders": {
       "count": 252,
-      "p50": 0.006,
-      "p95": 0.011,
-      "max": 0.06
+      "p50": 0.005,
+      "p95": 0.009,
+      "max": 0.07
     },
     "locations": {
       "count": 1515,
       "p50": 0.005,
       "p95": 0.009,
-      "max": 0.063
+      "max": 0.061
     },
     "dispatch": {
-      "count": 63,
+      "count": 64,
       "p50": 0.004,
-      "p95": 0.049,
+      "p95": 0.046,
       "max": 0.053
     }
   },
@@ -104,9 +105,9 @@
   "api_ms": {
     "create_order": {
       "count": 189,
-      "p50": 4.0,
-      "p95": 13.9,
-      "max": 34.9,
+      "p50": 3.5,
+      "p95": 11.2,
+      "max": 19.2,
       "errors": 63,
       "statuses": {
         "201": 126,
@@ -114,20 +115,20 @@
       }
     },
     "list_orders": {
-      "count": 803,
+      "count": 811,
       "p50": 4.3,
-      "p95": 7.0,
-      "max": 61.8,
+      "p95": 6.1,
+      "max": 12.2,
       "errors": 0,
       "statuses": {
-        "200": 803
+        "200": 811
       }
     },
     "nearby": {
       "count": 1,
-      "p50": 22.1,
-      "p95": 22.1,
-      "max": 22.1,
+      "p50": 17.5,
+      "p95": 17.5,
+      "max": 17.5,
       "errors": 0,
       "statuses": {
         "200": 1
@@ -135,9 +136,9 @@
     },
     "register": {
       "count": 40,
-      "p50": 155.6,
-      "p95": 212.2,
-      "max": 220.9,
+      "p50": 138.7,
+      "p95": 188.6,
+      "max": 202.5,
       "errors": 0,
       "statuses": {
         "201": 40
@@ -145,9 +146,9 @@
     },
     "report_location": {
       "count": 1515,
-      "p50": 9.2,
-      "p95": 14.3,
-      "max": 32.9,
+      "p50": 9.1,
+      "p95": 15.0,
+      "max": 30.5,
       "errors": 0,
       "statuses": {
         "200": 1515
@@ -155,9 +156,9 @@
     },
     "set_status": {
       "count": 189,
-      "p50": 7.4,
-      "p95": 12.1,
-      "max": 28.4,
+      "p50": 6.1,
+      "p95": 9.2,
+      "max": 25.1,
       "errors": 0,
       "statuses": {
         "200": 189
@@ -175,12 +176,12 @@
       "pending": 0,
       "in_progress": 0,
       "assignment_rate": 1.0,
-      "assigned_on_first_attempt": 63,
+      "assigned_on_first_attempt": 62,
       "time_to_assign_s": {
         "count": 63,
-        "p50": 0.01,
-        "p95": 0.073,
-        "max": 0.099
+        "p50": 0.009,
+        "p95": 0.077,
+        "max": 30.039
       }
     }
   ],
