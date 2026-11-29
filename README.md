@@ -111,7 +111,7 @@ sequenceDiagram
         end
     else nobody nearby
         D-)MQ: retry queue — 30s TTL, dead-letters back
-        Note over D,MQ: no in-process timer —<br/>the delay lives in the broker
+        Note over D,MQ: no in-process timer — the delay lives in the broker,<br/>and a courier released sooner takes the order at once
         D-)MQ: order.dispatch.failed (after 3 attempts)
     end
 ```
@@ -143,14 +143,17 @@ rebuilds the lock from the row that refused it.
 a consumer-less queue whose message TTL dead-letters them back to the working
 queue: durable across restarts, with no `setTimeout` to lose. The retry is
 written through the outbox together with the attempt it follows, so the two
-cannot come apart.
+cannot come apart. A waiting order is also parked in a Redis list, and a
+courier released before the delay is up takes the oldest one at once; the
+attempt number keeps the delayed message from acting on it a second time.
 
 **A hand-rolled circuit breaker over a library.** Under a hundred lines with no
 dependency, around every gRPC call. Five failures open it and it fails fast for
 thirty seconds; then one success closes it and one failure opens it again.
 Redis gets the same treatment on the request path: the gateway and auth send
 commands without an offline queue, so an outage is an immediate refusal
-instead of a held request.
+instead of a held request. The consumers do the opposite and wait for Redis,
+because a message that fails is dead-lettered.
 
 **A pessimistic row lock over optimistic versioning.** A status transition reads
 its order `FOR UPDATE` inside the transaction, so two concurrent updates
@@ -294,33 +297,33 @@ pnpm sim scenarios/baseline.toml
 
 | Scenario | What it does | Orders | Time to assign p50 / p95 | Duplicate publishes | Invariant violations |
 |---|---|---|---|---|---|
-| auth-outage | auth stopped for 30 s | 123 | 0.011 s / 0.074 s | 0 | 0 |
-| baseline | 0.8 orders a second for two minutes | 85 | 0.011 s / 0.082 s | 0 | 0 |
-| broker-outage | RabbitMQ stopped for 15 s | 74 | 1.428 s / 30.029 s | 0 | 0 |
-| dispatch-kill | dispatch killed for 10 s | 76 | 0.012 s / 7.551 s | 0 | 0 |
-| ramp | 0.6, 1.2, then 1.8 orders a second | 132 | 0.010 s / 30.040 s | 0 | 0 |
-| redis-outage | Redis killed for 15 s and brought back empty | 63 | 0.010 s / 0.098 s | 0 | 0 |
-| retry-storm | every order sent three times under one idempotency key | 63 | 0.009 s / 0.077 s | 0 | 0 |
-| scale-out | three copies of each worker, RabbitMQ stopped for 15 s | 68 | 0.018 s / 26.888 s | 0 | 0 |
+| auth-outage | auth stopped for 30 s | 123 | 0.010 s / 0.080 s | 0 | 0 |
+| baseline | 0.8 orders a second for two minutes | 85 | 0.010 s / 0.077 s | 0 | 0 |
+| broker-outage | RabbitMQ stopped for 15 s | 74 | 2.636 s / 21.764 s | 0 | 0 |
+| dispatch-kill | dispatch killed for 10 s | 76 | 0.010 s / 7.407 s | 0 | 0 |
+| ramp | 0.6, 1.2, then 1.8 orders a second | 132 | 0.011 s / 19.535 s | 0 | 0 |
+| redis-outage | Redis killed for 15 s and brought back empty | 63 | 0.010 s / 0.082 s | 0 | 0 |
+| retry-storm | every order sent three times under one idempotency key | 63 | 0.009 s / 0.072 s | 0 | 0 |
+| scale-out | three copies of each worker, RabbitMQ stopped for 15 s | 68 | 0.017 s / 26.673 s | 0 | 0 |
 
 Thirty couriers on one machine (local Docker, 10 CPUs, 7.7 GB), moving at
-150 m/s so a run takes two to four minutes. The order API answers within 25 ms
+150 m/s so a run takes two to four minutes. The order API answers within 30 ms
 at p95 in every run; full summaries are in `sim/results`.
 
 What the runs show:
 
 - **Overload degrades, it does not fail.** At 1.8 orders a second thirty
-  couriers are outrun: a quarter of the orders wait for a 30-second retry and
-  none are dropped.
+  couriers are outrun: orders queue for the next courier to be released,
+  oldest first, and wait 22 seconds at most. None are dropped.
 - **Outages lose nothing.** Orders accepted while RabbitMQ was down sat in the
   outbox and were dispatched within 17 seconds of its return. Those placed
   while dispatch was dead were assigned about a second after its restart, each
   once.
 - **A dead dependency fails fast.** With auth down and its cached tokens
-  expired, the gateway refused requests in 3 ms at the median instead of
-  waiting out a 3-second timeout; with Redis down it refused them in 7 ms. 20
-  of 143 orders were turned away in the first case and 13 of 76 in the second;
-  every accepted one was delivered.
+  expired, the gateway refused requests in under 5 ms at the median instead
+  of waiting out a 3-second timeout; with Redis down, in under 10 ms. 20 of 143
+  orders were turned away in the first case and 13 of 76 in the second; every
+  accepted one was delivered.
 - **Losing Redis loses no guarantee.** Killed for 15 seconds and brought back
   empty, it took every courier lock with it. No courier was handed a second
   order: Postgres refuses it, and dispatch rebuilds the lock from the row that
@@ -340,7 +343,9 @@ And what they changed in the code:
 | scale-out | 29 events published more than once: every copy's publisher read the same rows | claim rows with `SKIP LOCKED` | 0 |
 | scale-out | 1 of 68 orders sent to two couriers: two workers passed the already-handled check together | unique index on order and attempt | 0 |
 | redis-outage | 17 couriers handed a second order once the locks were gone | unique index allowing one open order per courier; the lock is rebuilt from it | 0 |
-| redis-outage | requests hung for the client's 5-second timeout and 7 orders were created after their client gave up | gateway and auth refuse at once | refused in 7 ms |
+| redis-outage | requests hung for the client's 5-second timeout and 7 orders were created after their client gave up | gateway and auth refuse at once | refused in under 10 ms |
+| redis-outage | an order accepted as Redis died was dead-lettered and never assigned: dispatch gave up on Redis after ten seconds | the consumers wait for Redis | assigned when Redis returns |
+| ramp | at 1.8 orders a second a quarter of the orders waited out a fixed 30 s retry, some twice, while couriers were released every second | the next courier released takes the oldest waiting order | worst wait 60 s to 22 s |
 
 ## Deliberately out of scope
 
