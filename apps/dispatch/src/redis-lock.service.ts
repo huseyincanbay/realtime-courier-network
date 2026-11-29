@@ -17,6 +17,7 @@ export class RedisLockService implements OnModuleDestroy {
       host: cfg.redis.host,
       port: cfg.redis.port,
       password: cfg.redis.password,
+      maxRetriesPerRequest: null,
     });
   }
 
