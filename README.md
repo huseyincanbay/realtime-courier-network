@@ -294,16 +294,17 @@ pnpm sim scenarios/baseline.toml
 
 | Scenario | What it does | Orders | Time to assign p50 / p95 | Duplicate publishes | Invariant violations |
 |---|---|---|---|---|---|
-| auth-outage | auth stopped for 30 s | 123 | 0.011 s / 0.078 s | 0 | 0 |
-| baseline | 0.8 orders a second for two minutes | 85 | 0.010 s / 0.065 s | 0 | 0 |
-| broker-outage | RabbitMQ stopped for 15 s | 74 | 1.530 s / 30.032 s | 0 | 0 |
-| dispatch-kill | dispatch killed for 10 s | 76 | 0.012 s / 7.840 s | 0 | 0 |
-| ramp | 0.6, 1.2, then 1.8 orders a second | 132 | 0.011 s / 30.090 s | 0 | 0 |
-| retry-storm | every order sent three times under one idempotency key | 63 | 0.010 s / 0.073 s | 0 | 0 |
-| scale-out | three copies of each worker, RabbitMQ stopped for 15 s | 68 | 0.018 s / 26.564 s | 0 | 0 |
+| auth-outage | auth stopped for 30 s | 123 | 0.011 s / 0.074 s | 0 | 0 |
+| baseline | 0.8 orders a second for two minutes | 85 | 0.011 s / 0.082 s | 0 | 0 |
+| broker-outage | RabbitMQ stopped for 15 s | 74 | 1.428 s / 30.029 s | 0 | 0 |
+| dispatch-kill | dispatch killed for 10 s | 76 | 0.012 s / 7.551 s | 0 | 0 |
+| ramp | 0.6, 1.2, then 1.8 orders a second | 132 | 0.010 s / 30.040 s | 0 | 0 |
+| redis-outage | Redis killed for 15 s and brought back empty | 63 | 0.010 s / 0.098 s | 0 | 0 |
+| retry-storm | every order sent three times under one idempotency key | 63 | 0.009 s / 0.077 s | 0 | 0 |
+| scale-out | three copies of each worker, RabbitMQ stopped for 15 s | 68 | 0.018 s / 26.888 s | 0 | 0 |
 
 Thirty couriers on one machine (local Docker, 10 CPUs, 7.7 GB), moving at
-150 m/s so a run takes two to four minutes. The order API answers within 20 ms
+150 m/s so a run takes two to four minutes. The order API answers within 25 ms
 at p95 in every run; full summaries are in `sim/results`.
 
 What the runs show:
@@ -312,12 +313,18 @@ What the runs show:
   couriers are outrun: a quarter of the orders wait for a 30-second retry and
   none are dropped.
 - **Outages lose nothing.** Orders accepted while RabbitMQ was down sat in the
-  outbox and were dispatched 16.6 seconds after it returned. Those placed while
-  dispatch was dead were assigned within 1.1 seconds of its restart, each once.
+  outbox and were dispatched within 17 seconds of its return. Those placed
+  while dispatch was dead were assigned about a second after its restart, each
+  once.
 - **A dead dependency fails fast.** With auth down and its cached tokens
   expired, the gateway refused requests in 3 ms at the median instead of
-  waiting out a 3-second timeout. 20 of 143 orders were turned away; every
-  accepted one was delivered.
+  waiting out a 3-second timeout; with Redis down it refused them in 7 ms. 20
+  of 143 orders were turned away in the first case and 13 of 76 in the second;
+  every accepted one was delivered.
+- **Losing Redis loses no guarantee.** Killed for 15 seconds and brought back
+  empty, it took every courier lock with it. No courier was handed a second
+  order: Postgres refuses it, and dispatch rebuilds the lock from the row that
+  did.
 - **Repeats are absorbed.** 189 requests under 63 idempotency keys made 63
   orders, and three competing copies of each worker, started with
   `pnpm sim:scale`, published no event twice. HTTP stayed on one copy of orders
@@ -326,17 +333,14 @@ What the runs show:
 
 And what they changed in the code:
 
-1. Dispatch asked for only the ten nearest couriers and waited for a retry
-   while free ones were in range. Considering every courier in range took the
-   baseline p95 from 30 seconds to under one.
-2. The outbox publisher polled once a second. Waking it on commit took the
-   median time to assign from 0.545 s to 0.010 s and the p95 from 0.975 s to
-   0.065 s.
-3. With three copies, every publisher read the same unpublished rows and 29
-   events went out more than once. Rows are now claimed with `SKIP LOCKED`.
-4. Two dispatch workers handed the same event both passed the already-handled
-   check, and one of 68 orders went to two couriers. A unique index now
-   refuses the second outcome.
+| Run | What it exposed | Fix | After |
+|---|---|---|---|
+| baseline | p95 of 30 s: dispatch asked for only the ten nearest couriers and waited for a retry while free ones were in range | consider every courier in range | under 1 s |
+| baseline | median of 0.545 s: the outbox publisher polled once a second | wake it on commit | 0.010 s |
+| scale-out | 29 events published more than once: every copy's publisher read the same rows | claim rows with `SKIP LOCKED` | 0 |
+| scale-out | 1 of 68 orders sent to two couriers: two workers passed the already-handled check together | unique index on order and attempt | 0 |
+| redis-outage | 17 couriers handed a second order once the locks were gone | unique index allowing one open order per courier; the lock is rebuilt from it | 0 |
+| redis-outage | requests hung for the client's 5-second timeout and 7 orders were created after their client gave up | gateway and auth refuse at once | refused in 7 ms |
 
 ## Deliberately out of scope
 
