@@ -40,8 +40,8 @@
     ]
   },
   "run": {
-    "started_at": "2026-11-28T19:42:18+00:00",
-    "commit": "d474b15",
+    "started_at": "2026-11-29T10:04:35+00:00",
+    "commit": "e38abf5",
     "host": {
       "cpus": 10,
       "memory_gb": 7.7,
@@ -56,9 +56,9 @@
     "accepted": 74,
     "schedule_lag_ms": {
       "count": 74,
-      "p50": 1.5,
-      "p95": 6.0,
-      "max": 6.9
+      "p50": 1.8,
+      "p95": 5.7,
+      "max": 6.3
     }
   },
   "orders": {
@@ -69,44 +69,44 @@
     "pending": 0,
     "in_progress": 0,
     "assignment_rate": 1.0,
-    "assigned_on_first_attempt": 61
+    "assigned_on_first_attempt": 57
   },
   "time_to_assign_s": {
     "count": 74,
-    "p50": 1.428,
-    "p95": 30.029,
-    "max": 31.08
+    "p50": 2.636,
+    "p95": 21.764,
+    "max": 31.116
   },
   "pickup_distance_m": {
     "count": 74,
-    "p50": 550.0,
-    "p95": 1732.0,
-    "max": 2178.0
+    "p50": 669.0,
+    "p95": 2279.0,
+    "max": 2470.0
   },
   "order_to_delivery_s": {
     "count": 74,
-    "p50": 29.977,
-    "p95": 55.56,
-    "max": 60.26
+    "p50": 30.061,
+    "p95": 46.061,
+    "max": 55.84
   },
   "outbox_publish_lag_s": {
     "orders": {
       "count": 296,
-      "p50": 0.005,
-      "p95": 25.829,
-      "max": 31.095
+      "p50": 0.006,
+      "p95": 25.213,
+      "max": 31.275
     },
     "locations": {
       "count": 2115,
       "p50": 0.006,
-      "p95": 24.141,
-      "max": 31.125
+      "p95": 24.149,
+      "max": 31.133
     },
     "dispatch": {
-      "count": 87,
-      "p50": 0.005,
-      "p95": 0.048,
-      "max": 0.076
+      "count": 91,
+      "p50": 0.004,
+      "p95": 0.027,
+      "max": 0.05
     }
   },
   "duplicate_publishes": {
@@ -118,27 +118,27 @@
       "count": 74,
       "p50": 7.3,
       "p95": 16.0,
-      "max": 45.5,
+      "max": 20.6,
       "errors": 0,
       "statuses": {
         "201": 74
       }
     },
     "list_orders": {
-      "count": 1332,
-      "p50": 4.2,
-      "p95": 6.2,
-      "max": 90.3,
+      "count": 1281,
+      "p50": 4.3,
+      "p95": 7.3,
+      "max": 50.2,
       "errors": 0,
       "statuses": {
-        "200": 1332
+        "200": 1281
       }
     },
     "nearby": {
       "count": 1,
-      "p50": 16.9,
-      "p95": 16.9,
-      "max": 16.9,
+      "p50": 14.2,
+      "p95": 14.2,
+      "max": 14.2,
       "errors": 0,
       "statuses": {
         "200": 1
@@ -146,9 +146,9 @@
     },
     "register": {
       "count": 40,
-      "p50": 135.1,
-      "p95": 222.1,
-      "max": 229.3,
+      "p50": 119.4,
+      "p95": 199.5,
+      "max": 212.5,
       "errors": 0,
       "statuses": {
         "201": 40
@@ -156,9 +156,9 @@
     },
     "report_location": {
       "count": 2115,
-      "p50": 9.4,
-      "p95": 15.1,
-      "max": 93.9,
+      "p50": 9.3,
+      "p95": 14.5,
+      "max": 53.8,
       "errors": 0,
       "statuses": {
         "200": 2115
@@ -166,9 +166,9 @@
     },
     "set_status": {
       "count": 222,
-      "p50": 6.5,
-      "p95": 10.4,
-      "max": 25.5,
+      "p50": 6.8,
+      "p95": 11.3,
+      "max": 20.5,
       "errors": 0,
       "statuses": {
         "200": 222
@@ -186,12 +186,12 @@
       "pending": 0,
       "in_progress": 0,
       "assignment_rate": 1.0,
-      "assigned_on_first_attempt": 61,
+      "assigned_on_first_attempt": 57,
       "time_to_assign_s": {
         "count": 74,
-        "p50": 1.428,
-        "p95": 30.029,
-        "max": 31.08
+        "p50": 2.636,
+        "p95": 21.764,
+        "max": 31.116
       }
     }
   ],
@@ -201,14 +201,14 @@
       "seconds": 15.0,
       "orders_accepted": 10,
       "orders_never_dispatched": 0,
-      "events_published_after_s": 16.443,
+      "events_published_after_s": 16.482,
       "orders_dispatched_after_s": {
         "count": 10,
-        "p50": 16.543,
-        "p95": 16.669,
-        "max": 16.669
+        "p50": 16.564,
+        "p95": 16.688,
+        "max": 16.688
       },
-      "requests_during": 397,
+      "requests_during": 396,
       "requests_failed_during": 0,
       "requests_failed_in_total": 0,
       "failed_request_ms": {

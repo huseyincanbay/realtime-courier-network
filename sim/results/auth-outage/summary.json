@@ -40,8 +40,8 @@
     ]
   },
   "run": {
-    "started_at": "2026-11-28T19:47:18+00:00",
-    "commit": "d474b15",
+    "started_at": "2026-11-29T10:09:35+00:00",
+    "commit": "e38abf5",
     "host": {
       "cpus": 10,
       "memory_gb": 7.7,
@@ -56,9 +56,9 @@
     "accepted": 123,
     "schedule_lag_ms": {
       "count": 143,
-      "p50": 1.9,
-      "p95": 5.7,
-      "max": 6.6
+      "p50": 1.7,
+      "p95": 6.0,
+      "max": 7.2
     }
   },
   "orders": {
@@ -73,40 +73,40 @@
   },
   "time_to_assign_s": {
     "count": 123,
-    "p50": 0.011,
-    "p95": 0.074,
-    "max": 30.036
+    "p50": 0.01,
+    "p95": 0.08,
+    "max": 16.915
   },
   "pickup_distance_m": {
     "count": 123,
-    "p50": 459.0,
-    "p95": 1466.0,
-    "max": 3216.0
+    "p50": 498.0,
+    "p95": 1527.0,
+    "max": 3238.0
   },
   "order_to_delivery_s": {
     "count": 123,
-    "p50": 25.825,
-    "p95": 54.539,
-    "max": 63.913
+    "p50": 25.746,
+    "p95": 54.6,
+    "max": 60.84
   },
   "outbox_publish_lag_s": {
     "orders": {
       "count": 492,
       "p50": 0.005,
-      "p95": 0.009,
-      "max": 0.057
+      "p95": 0.012,
+      "max": 0.068
     },
     "locations": {
-      "count": 2680,
+      "count": 2684,
       "p50": 0.005,
-      "p95": 0.008,
-      "max": 0.059
+      "p95": 0.009,
+      "max": 0.067
     },
     "dispatch": {
       "count": 125,
       "p50": 0.004,
-      "p95": 0.05,
-      "max": 0.055
+      "p95": 0.049,
+      "max": 0.058
     }
   },
   "duplicate_publishes": {
@@ -116,9 +116,9 @@
   "api_ms": {
     "create_order": {
       "count": 143,
-      "p50": 7.3,
-      "p95": 16.9,
-      "max": 18.8,
+      "p50": 7.5,
+      "p95": 15.5,
+      "max": 20.1,
       "errors": 20,
       "statuses": {
         "201": 123,
@@ -126,21 +126,21 @@
       }
     },
     "list_orders": {
-      "count": 1621,
-      "p50": 4.3,
-      "p95": 6.4,
-      "max": 2753.1,
-      "errors": 216,
+      "count": 1591,
+      "p50": 4.4,
+      "p95": 7.1,
+      "max": 2750.8,
+      "errors": 214,
       "statuses": {
-        "200": 1405,
-        "401": 216
+        "200": 1377,
+        "401": 214
       }
     },
     "nearby": {
       "count": 1,
-      "p50": 13.9,
-      "p95": 13.9,
-      "max": 13.9,
+      "p50": 13.1,
+      "p95": 13.1,
+      "max": 13.1,
       "errors": 0,
       "statuses": {
         "200": 1
@@ -148,9 +148,9 @@
     },
     "register": {
       "count": 40,
-      "p50": 215.4,
-      "p95": 345.7,
-      "max": 348.6,
+      "p50": 119.0,
+      "p95": 199.0,
+      "max": 209.8,
       "errors": 0,
       "statuses": {
         "201": 40
@@ -158,24 +158,24 @@
     },
     "report_location": {
       "count": 3165,
-      "p50": 8.2,
-      "p95": 15.1,
-      "max": 3011.2,
-      "errors": 485,
+      "p50": 8.3,
+      "p95": 14.6,
+      "max": 3008.4,
+      "errors": 481,
       "statuses": {
-        "200": 2680,
-        "401": 485
+        "200": 2684,
+        "401": 481
       }
     },
     "set_status": {
-      "count": 598,
-      "p50": 5.1,
-      "p95": 9.4,
-      "max": 36.2,
-      "errors": 229,
+      "count": 596,
+      "p50": 5.2,
+      "p95": 10.2,
+      "max": 2148.4,
+      "errors": 227,
       "statuses": {
         "200": 369,
-        "401": 229
+        "401": 227
       }
     }
   },
@@ -193,9 +193,9 @@
       "assigned_on_first_attempt": 121,
       "time_to_assign_s": {
         "count": 123,
-        "p50": 0.011,
-        "p95": 0.074,
-        "max": 30.036
+        "p50": 0.01,
+        "p95": 0.08,
+        "max": 16.915
       }
     }
   ],
@@ -205,21 +205,21 @@
       "seconds": 30.0,
       "orders_accepted": 27,
       "orders_never_dispatched": 0,
-      "events_published_after_s": -2.804,
+      "events_published_after_s": -2.81,
       "orders_dispatched_after_s": {
         "count": 27,
-        "p50": -16.682,
-        "p95": -4.013,
-        "max": -2.798
+        "p50": -16.686,
+        "p95": -4.018,
+        "max": -2.804
       },
-      "requests_during": 806,
-      "requests_failed_during": 274,
-      "requests_failed_in_total": 950,
+      "requests_during": 801,
+      "requests_failed_during": 263,
+      "requests_failed_in_total": 942,
       "failed_request_ms": {
-        "count": 950,
-        "p50": 3.3,
-        "p95": 13.9,
-        "max": 3011.2
+        "count": 942,
+        "p50": 3.7,
+        "p95": 15.9,
+        "max": 3008.4
       },
       "first_failure_after_s": 19.0,
       "last_failure_after_restart_s": 22.1

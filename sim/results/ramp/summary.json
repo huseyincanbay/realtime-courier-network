@@ -37,8 +37,8 @@
     "faults": []
   },
   "run": {
-    "started_at": "2026-11-28T19:38:42+00:00",
-    "commit": "d474b15",
+    "started_at": "2026-11-29T10:01:00+00:00",
+    "commit": "e38abf5",
     "host": {
       "cpus": 10,
       "memory_gb": 7.7,
@@ -53,9 +53,9 @@
     "accepted": 132,
     "schedule_lag_ms": {
       "count": 132,
-      "p50": 1.9,
+      "p50": 1.7,
       "p95": 5.8,
-      "max": 6.6
+      "max": 6.2
     }
   },
   "orders": {
@@ -66,44 +66,44 @@
     "pending": 0,
     "in_progress": 0,
     "assignment_rate": 1.0,
-    "assigned_on_first_attempt": 116
+    "assigned_on_first_attempt": 87
   },
   "time_to_assign_s": {
     "count": 132,
-    "p50": 0.01,
-    "p95": 30.04,
-    "max": 60.117
+    "p50": 0.011,
+    "p95": 19.535,
+    "max": 21.986
   },
   "pickup_distance_m": {
     "count": 132,
-    "p50": 696.0,
-    "p95": 2913.0,
+    "p50": 917.0,
+    "p95": 2866.0,
     "max": 3430.0
   },
   "order_to_delivery_s": {
     "count": 132,
-    "p50": 24.217,
-    "p95": 61.281,
-    "max": 88.28
+    "p50": 26.214,
+    "p95": 49.954,
+    "max": 57.931
   },
   "outbox_publish_lag_s": {
     "orders": {
       "count": 528,
       "p50": 0.005,
-      "p95": 0.01,
-      "max": 0.052
+      "p95": 0.008,
+      "max": 0.057
     },
     "locations": {
       "count": 3015,
       "p50": 0.005,
-      "p95": 0.009,
-      "max": 0.064
+      "p95": 0.008,
+      "max": 0.06
     },
     "dispatch": {
-      "count": 151,
-      "p50": 0.004,
-      "p95": 0.049,
-      "max": 0.064
+      "count": 177,
+      "p50": 0.003,
+      "p95": 0.048,
+      "max": 0.054
     }
   },
   "duplicate_publishes": {
@@ -113,29 +113,29 @@
   "api_ms": {
     "create_order": {
       "count": 132,
-      "p50": 7.1,
-      "p95": 13.1,
-      "max": 42.8,
+      "p50": 6.7,
+      "p95": 13.2,
+      "max": 44.8,
       "errors": 0,
       "statuses": {
         "201": 132
       }
     },
     "list_orders": {
-      "count": 1499,
-      "p50": 4.2,
-      "p95": 6.4,
-      "max": 18.0,
+      "count": 1425,
+      "p50": 4.5,
+      "p95": 6.5,
+      "max": 56.5,
       "errors": 0,
       "statuses": {
-        "200": 1499
+        "200": 1425
       }
     },
     "nearby": {
       "count": 1,
-      "p50": 16.3,
-      "p95": 16.3,
-      "max": 16.3,
+      "p50": 13.7,
+      "p95": 13.7,
+      "max": 13.7,
       "errors": 0,
       "statuses": {
         "200": 1
@@ -143,9 +143,9 @@
     },
     "register": {
       "count": 40,
-      "p50": 132.5,
-      "p95": 205.8,
-      "max": 217.9,
+      "p50": 113.6,
+      "p95": 189.0,
+      "max": 201.2,
       "errors": 0,
       "statuses": {
         "201": 40
@@ -153,9 +153,9 @@
     },
     "report_location": {
       "count": 3015,
-      "p50": 8.4,
-      "p95": 14.6,
-      "max": 81.4,
+      "p50": 9.3,
+      "p95": 14.5,
+      "max": 41.2,
       "errors": 0,
       "statuses": {
         "200": 3015
@@ -163,9 +163,9 @@
     },
     "set_status": {
       "count": 396,
-      "p50": 6.6,
-      "p95": 11.5,
-      "max": 63.2,
+      "p50": 6.5,
+      "p95": 10.3,
+      "max": 63.7,
       "errors": 0,
       "statuses": {
         "200": 396
@@ -186,9 +186,9 @@
       "assigned_on_first_attempt": 24,
       "time_to_assign_s": {
         "count": 24,
-        "p50": 0.01,
-        "p95": 0.077,
-        "max": 0.104
+        "p50": 0.009,
+        "p95": 0.074,
+        "max": 0.078
       }
     },
     {
@@ -204,9 +204,9 @@
       "assigned_on_first_attempt": 39,
       "time_to_assign_s": {
         "count": 39,
-        "p50": 0.01,
-        "p95": 0.077,
-        "max": 0.079
+        "p50": 0.009,
+        "p95": 0.014,
+        "max": 0.016
       }
     },
     {
@@ -219,12 +219,12 @@
       "pending": 0,
       "in_progress": 0,
       "assignment_rate": 1.0,
-      "assigned_on_first_attempt": 53,
+      "assigned_on_first_attempt": 24,
       "time_to_assign_s": {
         "count": 69,
-        "p50": 0.011,
-        "p95": 30.106,
-        "max": 60.117
+        "p50": 7.672,
+        "p95": 21.818,
+        "max": 21.986
       }
     }
   ],
