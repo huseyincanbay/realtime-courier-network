@@ -9,6 +9,7 @@ import { AuthGrpcClient } from './auth-grpc.client';
 import { RedisService } from './redis.service';
 import { RedisRateLimitStorage } from './rate-limit.storage';
 import { ProxyService } from './proxy.service';
+import { Upstreams } from './upstreams';
 import { JwtMiddleware } from './jwt.middleware';
 import { IdempotencyMiddleware } from './idempotency.middleware';
 import {
@@ -42,6 +43,7 @@ import {
   providers: [
     AuthGrpcClient,
     RedisService,
+    Upstreams,
     ProxyService,
     { provide: ThrottlerStorage, useClass: RedisRateLimitStorage },
     { provide: APP_GUARD, useClass: ThrottlerGuard },

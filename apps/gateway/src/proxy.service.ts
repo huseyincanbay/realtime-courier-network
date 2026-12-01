@@ -1,13 +1,38 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Request, Response } from 'express';
+import { Upstreams } from './upstreams';
+
+const NEVER_CONNECTED = new Set([
+  'ECONNREFUSED',
+  'EHOSTUNREACH',
+  'ENOTFOUND',
+  'UND_ERR_CONNECT_TIMEOUT',
+]);
+
+function neverConnected(err: unknown): boolean {
+  const code = (err as { cause?: { code?: string } }).cause?.code;
+  return code !== undefined && NEVER_CONNECTED.has(code);
+}
 
 @Injectable()
 export class ProxyService {
   private readonly logger = new Logger('Proxy');
   private readonly timeoutMs = 5000;
 
+  constructor(private readonly upstreams: Upstreams) {}
+
+  private async send(base: string, path: string, init: RequestInit) {
+    const target = this.upstreams.next(base);
+    try {
+      return await fetch(`${target}${path}`, init);
+    } catch (err) {
+      if (!neverConnected(err)) throw err;
+      this.upstreams.drop(base, target);
+      return fetch(`${this.upstreams.next(base)}${path}`, init);
+    }
+  }
+
   async forward(req: Request, res: Response, targetBase: string): Promise<void> {
-    const url = `${targetBase}${req.originalUrl}`;
     const headers: Record<string, string> = {
       'content-type': req.headers['content-type'] ?? 'application/json',
       'x-request-id': String(req.id),
@@ -27,7 +52,7 @@ export class ProxyService {
       if (['POST', 'PUT', 'PATCH'].includes(req.method) && req.body) {
         init.body = JSON.stringify(req.body);
       }
-      const upstream = await fetch(url, init);
+      const upstream = await this.send(targetBase, req.originalUrl, init);
       const body = await upstream.text();
       res.status(upstream.status);
       const ct = upstream.headers.get('content-type');
