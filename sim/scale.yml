@@ -1,4 +1,11 @@
 services:
+  gateway:
+    container_name: !reset null
+    ports: !override
+      - '4000-4002:4000'
+    deploy:
+      replicas: 3
+
   orders:
     container_name: !reset null
     deploy:

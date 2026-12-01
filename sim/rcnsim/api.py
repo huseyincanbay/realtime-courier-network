@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import socket
 import time
 from dataclasses import dataclass, field
 from typing import Any
@@ -34,17 +35,28 @@ class Stats:
             self.samples.setdefault(name, []).extend(more)
 
 
+def copies_of(base_url: str) -> list[str]:
+    url = httpx.URL(base_url)
+    found = socket.getaddrinfo(url.host, url.port, socket.AF_INET, socket.SOCK_STREAM)
+    return [str(url.copy_with(host=address)) for address in sorted({row[4][0] for row in found})]
+
+
 class Api:
     def __init__(self, base_url: str, stats: Stats) -> None:
         self._stats = stats
-        self._http = httpx.AsyncClient(
-            base_url=base_url,
-            timeout=httpx.Timeout(5.0),
-            limits=httpx.Limits(max_connections=400, max_keepalive_connections=400),
-        )
+        self._turn = 0
+        self._copies = [
+            httpx.AsyncClient(
+                base_url=address,
+                timeout=httpx.Timeout(5.0),
+                limits=httpx.Limits(max_connections=400, max_keepalive_connections=400),
+            )
+            for address in copies_of(base_url)
+        ]
 
     async def close(self) -> None:
-        await self._http.aclose()
+        for copy in self._copies:
+            await copy.aclose()
 
     async def _call(
         self,
@@ -62,8 +74,10 @@ class Api:
             headers["idempotency-key"] = key
         at = time.time()
         started = time.monotonic()
+        self._turn = (self._turn + 1) % len(self._copies)
+        http = self._copies[self._turn]
         try:
-            response = await self._http.request(method, path, json=body, headers=headers)
+            response = await http.request(method, path, json=body, headers=headers)
         except httpx.HTTPError:
             self._stats.record(name, at, time.monotonic() - started, 0)
             return None

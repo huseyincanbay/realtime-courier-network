@@ -1,0 +1,39 @@
+name = "ceiling-scaled"
+description = "three copies of gateway, orders, location and dispatch under the ceiling load"
+seed = 43
+warmup_s = 15
+drain_s = 25
+customers = 20
+
+[replicas]
+gateway = 3
+orders = 3
+location = 3
+dispatch = 3
+
+[region]
+lat = 38.7205
+lng = 35.4826
+radius_m = 2000
+
+[couriers]
+count = 900
+speed_mps = 1000
+tick_s = 2
+pickup_wait_s = 1
+
+[[demand]]
+for_s = 15
+orders_per_s = 10
+
+[[demand]]
+for_s = 15
+orders_per_s = 20
+
+[[demand]]
+for_s = 15
+orders_per_s = 40
+
+[[demand]]
+for_s = 15
+orders_per_s = 60
