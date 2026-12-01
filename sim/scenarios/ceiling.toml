@@ -1,0 +1,33 @@
+name = "ceiling"
+description = "900 couriers; 10, 20, 40, then 60 orders a second"
+seed = 41
+warmup_s = 15
+drain_s = 25
+customers = 20
+
+[region]
+lat = 37.0662
+lng = 37.3833
+radius_m = 2000
+
+[couriers]
+count = 900
+speed_mps = 1000
+tick_s = 2
+pickup_wait_s = 1
+
+[[demand]]
+for_s = 15
+orders_per_s = 10
+
+[[demand]]
+for_s = 15
+orders_per_s = 20
+
+[[demand]]
+for_s = 15
+orders_per_s = 40
+
+[[demand]]
+for_s = 15
+orders_per_s = 60
