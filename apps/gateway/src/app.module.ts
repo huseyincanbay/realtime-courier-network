@@ -1,12 +1,13 @@
 import { Module, MiddlewareConsumer, NestModule } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
+import { ThrottlerModule, ThrottlerGuard, ThrottlerStorage } from '@nestjs/throttler';
 import { LoggerModule } from 'nestjs-pino';
 import { pinoOptions } from '@rcn/runtime';
 import appConfig from './config';
 import { AuthGrpcClient } from './auth-grpc.client';
 import { RedisService } from './redis.service';
+import { RedisRateLimitStorage } from './rate-limit.storage';
 import { ProxyService } from './proxy.service';
 import { JwtMiddleware } from './jwt.middleware';
 import { IdempotencyMiddleware } from './idempotency.middleware';
@@ -42,6 +43,7 @@ import {
     AuthGrpcClient,
     RedisService,
     ProxyService,
+    { provide: ThrottlerStorage, useClass: RedisRateLimitStorage },
     { provide: APP_GUARD, useClass: ThrottlerGuard },
   ],
 })

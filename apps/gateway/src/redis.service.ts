@@ -58,6 +58,24 @@ export class RedisService implements OnModuleDestroy {
     await this.client.del(`idem:lock:${key}`);
   }
 
+  async countHit(
+    key: string,
+    windowMs: number,
+  ): Promise<{ hits: number; expiresInMs: number } | null> {
+    const counter = `rate:${key}`;
+    const answers = await this.client
+      .multi()
+      .set(counter, 0, 'PX', windowMs, 'NX')
+      .incr(counter)
+      .pttl(counter)
+      .exec()
+      .catch(() => null);
+    const hits = answers?.[1]?.[1];
+    const expiresInMs = answers?.[2]?.[1];
+    if (typeof hits !== 'number' || typeof expiresInMs !== 'number') return null;
+    return { hits, expiresInMs };
+  }
+
   async ping(): Promise<boolean> {
     return this.client.ping().then((r) => r === 'PONG').catch(() => false);
   }
