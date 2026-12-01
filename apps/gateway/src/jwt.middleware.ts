@@ -1,6 +1,7 @@
 import {
   Injectable,
   NestMiddleware,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { Request, Response, NextFunction } from 'express';
@@ -23,6 +24,9 @@ export class JwtMiddleware implements NestMiddleware {
     if (!user) {
       user = await this.auth.validate(token);
       if (user.valid) await this.redis.cacheUser(token, user);
+    }
+    if (user.unavailable) {
+      throw new ServiceUnavailableException('Authentication is temporarily unavailable');
     }
     if (!user.valid) {
       throw new UnauthorizedException(user.error ?? 'Invalid token');

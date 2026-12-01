@@ -10,6 +10,17 @@ interface ValidateTokenRequest {
   service_token: string;
 }
 
+interface TokenClaims {
+  sub: string;
+  email: string;
+  role: UserRole;
+  jti: string;
+}
+
+function refused(error: string) {
+  return { valid: false, user: null, error, unavailable: false };
+}
+
 @Controller()
 export class AuthGrpcController {
   constructor(
@@ -21,24 +32,26 @@ export class AuthGrpcController {
   @GrpcMethod('AuthService', 'ValidateToken')
   async validateToken(data: ValidateTokenRequest) {
     if (data.service_token !== this.config.get('app').interServiceSecret) {
-      return { valid: false, user: null, error: 'invalid service token' };
+      return refused('invalid service token');
     }
+    let claims: TokenClaims;
     try {
-      const p = this.jwt.verify(data.token);
-      if (await this.redis.isBlocked(p.jti)) {
-        return { valid: false, user: null, error: 'token revoked' };
-      }
-      return {
-        valid: true,
-        user: {
-          user_id: p.sub,
-          email: p.email,
-          role: ROLE_TO_INT[p.role as UserRole],
-        },
-        error: '',
-      };
+      claims = this.jwt.verify<TokenClaims>(data.token);
     } catch {
-      return { valid: false, user: null, error: 'invalid token' };
+      return refused('invalid token');
     }
+    const blocked = await this.redis.isBlocked(claims.jti).catch(() => null);
+    if (blocked === null) return { ...refused('token check unavailable'), unavailable: true };
+    if (blocked) return refused('token revoked');
+    return {
+      valid: true,
+      user: {
+        user_id: claims.sub,
+        email: claims.email,
+        role: ROLE_TO_INT[claims.role],
+      },
+      error: '',
+      unavailable: false,
+    };
   }
 }

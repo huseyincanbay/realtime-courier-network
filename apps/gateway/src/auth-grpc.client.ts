@@ -15,6 +15,7 @@ interface RawResponse {
   valid: boolean;
   user: RawUser | null;
   error: string;
+  unavailable: boolean;
 }
 interface AuthServiceGrpc {
   validateToken(data: {
@@ -29,6 +30,7 @@ export interface ValidatedUser {
   email?: string;
   role?: string;
   error?: string;
+  unavailable?: boolean;
 }
 
 @Injectable()
@@ -68,7 +70,9 @@ export class AuthGrpcClient implements OnModuleInit {
   async validate(token: string): Promise<ValidatedUser> {
     try {
       const r = await this.breaker.fire(token);
-      if (!r.valid || !r.user) return { valid: false, error: r.error };
+      if (!r.valid || !r.user) {
+        return { valid: false, error: r.error, unavailable: r.unavailable };
+      }
       return {
         valid: true,
         userId: r.user.user_id,
@@ -79,7 +83,7 @@ export class AuthGrpcClient implements OnModuleInit {
       if (err instanceof CircuitOpenError) {
         this.logger.warn('Auth circuit open — failing fast');
       }
-      return { valid: false, error: 'auth service unavailable' };
+      return { valid: false, error: 'auth service unavailable', unavailable: true };
     }
   }
 }
