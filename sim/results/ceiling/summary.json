@@ -1,0 +1,458 @@
+{
+  "scenario": {
+    "name": "ceiling",
+    "description": "900 couriers; 10, 20, 40, then 60 orders a second",
+    "seed": 41,
+    "warmup_s": 15,
+    "drain_s": 25,
+    "customers": 20,
+    "copies": 1,
+    "replicas": {},
+    "region": {
+      "lat": 37.0662,
+      "lng": 37.3833,
+      "radius_m": 2000
+    },
+    "couriers": {
+      "count": 900,
+      "speed_mps": 1000,
+      "tick_s": 2,
+      "pickup_wait_s": 1
+    },
+    "demand": [
+      {
+        "for_s": 15,
+        "orders_per_s": 10
+      },
+      {
+        "for_s": 15,
+        "orders_per_s": 20
+      },
+      {
+        "for_s": 15,
+        "orders_per_s": 40
+      },
+      {
+        "for_s": 15,
+        "orders_per_s": 60
+      }
+    ],
+    "hot_zones": [],
+    "faults": []
+  },
+  "run": {
+    "started_at": "2026-12-01T20:53:46+00:00",
+    "commit": "c6ea631",
+    "host": {
+      "cpus": 10,
+      "memory_gb": 7.7,
+      "architecture": "aarch64",
+      "os": "Docker Desktop",
+      "docker": "29.10.1"
+    }
+  },
+  "generator": {
+    "scheduled": 1979,
+    "requests_per_order": 1,
+    "accepted": 1979,
+    "schedule_lag_ms": {
+      "count": 1979,
+      "p50": 0.7,
+      "p95": 1.6,
+      "max": 10.8
+    },
+    "courier_processes": 6,
+    "courier_ticks": 45000,
+    "courier_ticks_skipped": 0
+  },
+  "orders": {
+    "created": 1979,
+    "assigned": 1979,
+    "delivered": 1979,
+    "dispatch_failed": 0,
+    "pending": 0,
+    "in_progress": 0,
+    "assignment_rate": 1.0,
+    "assigned_on_first_attempt": 1979
+  },
+  "time_to_assign_s": {
+    "count": 1979,
+    "p50": 0.017,
+    "p95": 0.038,
+    "max": 0.178
+  },
+  "pickup_distance_m": {
+    "count": 1979,
+    "p50": 76.0,
+    "p95": 210.0,
+    "max": 457.0
+  },
+  "order_to_delivery_s": {
+    "count": 1979,
+    "p50": 7.734,
+    "p95": 9.823,
+    "max": 11.271
+  },
+  "outbox_publish_lag_s": {
+    "orders": {
+      "count": 7916,
+      "p50": 0.008,
+      "p95": 0.023,
+      "max": 0.116
+    },
+    "locations": {
+      "count": 45000,
+      "p50": 0.005,
+      "p95": 0.017,
+      "max": 0.207
+    },
+    "dispatch": {
+      "count": 1979,
+      "p50": 0.006,
+      "p95": 0.017,
+      "max": 0.062
+    }
+  },
+  "duplicate_publishes": {
+    "order_events": 0,
+    "location_events": 0
+  },
+  "api_ms": {
+    "create_order": {
+      "count": 1979,
+      "p50": 8.1,
+      "p95": 25.8,
+      "max": 142.0,
+      "errors": 0,
+      "statuses": {
+        "201": 1979
+      }
+    },
+    "list_orders": {
+      "count": 38264,
+      "p50": 4.8,
+      "p95": 14.2,
+      "max": 404.4,
+      "errors": 0,
+      "statuses": {
+        "200": 38264
+      }
+    },
+    "nearby": {
+      "count": 1,
+      "p50": 9.4,
+      "p95": 9.4,
+      "max": 9.4,
+      "errors": 0,
+      "statuses": {
+        "200": 1
+      }
+    },
+    "register": {
+      "count": 920,
+      "p50": 95.6,
+      "p95": 103.7,
+      "max": 122.6,
+      "errors": 0,
+      "statuses": {
+        "201": 920
+      }
+    },
+    "report_location": {
+      "count": 45000,
+      "p50": 5.5,
+      "p95": 17.7,
+      "max": 448.0,
+      "errors": 0,
+      "statuses": {
+        "200": 45000
+      }
+    },
+    "set_status": {
+      "count": 5937,
+      "p50": 8.1,
+      "p95": 22.6,
+      "max": 199.2,
+      "errors": 0,
+      "statuses": {
+        "200": 5937
+      }
+    }
+  },
+  "pushes": {
+    "sockets": 20,
+    "reconnects": 0,
+    "order_created": {
+      "expected": 1979,
+      "count": 1979,
+      "p50": 10.9,
+      "p95": 30.9,
+      "max": 153.5
+    },
+    "order_assigned": {
+      "expected": 1979,
+      "count": 1979
+    },
+    "order_status": {
+      "expected": 5937,
+      "count": 5937,
+      "p50": 7.5,
+      "p95": 20.3,
+      "max": 90.1
+    }
+  },
+  "steps": [
+    {
+      "orders_per_s": 10,
+      "for_s": 15,
+      "created": 156,
+      "assigned": 156,
+      "delivered": 156,
+      "dispatch_failed": 0,
+      "pending": 0,
+      "in_progress": 0,
+      "assignment_rate": 1.0,
+      "assigned_on_first_attempt": 156,
+      "time_to_assign_s": {
+        "count": 156,
+        "p50": 0.013,
+        "p95": 0.073,
+        "max": 0.108
+      },
+      "api_ms": {
+        "create_order": {
+          "count": 156,
+          "p50": 6.4,
+          "p95": 16.7,
+          "max": 37.7,
+          "errors": 0
+        },
+        "report_location": {
+          "count": 6750,
+          "p50": 4.7,
+          "p95": 11.0,
+          "max": 43.8,
+          "errors": 0
+        },
+        "list_orders": {
+          "count": 6428,
+          "p50": 4.3,
+          "p95": 9.3,
+          "max": 28.0,
+          "errors": 0
+        },
+        "set_status": {
+          "count": 267,
+          "p50": 6.3,
+          "p95": 11.9,
+          "max": 46.1,
+          "errors": 0
+        }
+      },
+      "cpu_cores": {
+        "gateway": 0.86,
+        "auth": 0.0,
+        "orders": 0.43,
+        "location": 0.67,
+        "realtime": 0.11,
+        "dispatch": 0.08,
+        "postgres": 1.51,
+        "redis": 0.1,
+        "rabbitmq": 0.31,
+        "sim": 1.05
+      }
+    },
+    {
+      "orders_per_s": 20,
+      "for_s": 15,
+      "created": 315,
+      "assigned": 315,
+      "delivered": 315,
+      "dispatch_failed": 0,
+      "pending": 0,
+      "in_progress": 0,
+      "assignment_rate": 1.0,
+      "assigned_on_first_attempt": 315,
+      "time_to_assign_s": {
+        "count": 315,
+        "p50": 0.013,
+        "p95": 0.031,
+        "max": 0.079
+      },
+      "api_ms": {
+        "create_order": {
+          "count": 315,
+          "p50": 6.1,
+          "p95": 16.8,
+          "max": 53.9,
+          "errors": 0
+        },
+        "report_location": {
+          "count": 6750,
+          "p50": 5.3,
+          "p95": 12.6,
+          "max": 81.8,
+          "errors": 0
+        },
+        "list_orders": {
+          "count": 5870,
+          "p50": 4.6,
+          "p95": 10.6,
+          "max": 80.3,
+          "errors": 0
+        },
+        "set_status": {
+          "count": 761,
+          "p50": 6.7,
+          "p95": 15.3,
+          "max": 71.7,
+          "errors": 0
+        }
+      },
+      "cpu_cores": {
+        "gateway": 0.87,
+        "auth": 0.0,
+        "orders": 0.52,
+        "location": 0.69,
+        "realtime": 0.12,
+        "dispatch": 0.14,
+        "postgres": 1.63,
+        "redis": 0.11,
+        "rabbitmq": 0.31,
+        "sim": 1.13
+      }
+    },
+    {
+      "orders_per_s": 40,
+      "for_s": 15,
+      "created": 608,
+      "assigned": 608,
+      "delivered": 608,
+      "dispatch_failed": 0,
+      "pending": 0,
+      "in_progress": 0,
+      "assignment_rate": 1.0,
+      "assigned_on_first_attempt": 608,
+      "time_to_assign_s": {
+        "count": 608,
+        "p50": 0.017,
+        "p95": 0.079,
+        "max": 0.178
+      },
+      "api_ms": {
+        "create_order": {
+          "count": 610,
+          "p50": 8.3,
+          "p95": 61.6,
+          "max": 142.0,
+          "errors": 0
+        },
+        "report_location": {
+          "count": 6750,
+          "p50": 7.4,
+          "p95": 41.6,
+          "max": 276.6,
+          "errors": 0
+        },
+        "list_orders": {
+          "count": 5033,
+          "p50": 6.4,
+          "p95": 37.6,
+          "max": 259.8,
+          "errors": 0
+        },
+        "set_status": {
+          "count": 1480,
+          "p50": 8.9,
+          "p95": 35.8,
+          "max": 199.2,
+          "errors": 0
+        }
+      },
+      "cpu_cores": {
+        "gateway": 0.91,
+        "auth": 0.0,
+        "orders": 0.64,
+        "location": 0.71,
+        "realtime": 0.14,
+        "dispatch": 0.24,
+        "postgres": 2.02,
+        "redis": 0.11,
+        "rabbitmq": 0.34,
+        "sim": 1.35
+      }
+    },
+    {
+      "orders_per_s": 60,
+      "for_s": 15,
+      "created": 900,
+      "assigned": 900,
+      "delivered": 900,
+      "dispatch_failed": 0,
+      "pending": 0,
+      "in_progress": 0,
+      "assignment_rate": 1.0,
+      "assigned_on_first_attempt": 900,
+      "time_to_assign_s": {
+        "count": 900,
+        "p50": 0.018,
+        "p95": 0.035,
+        "max": 0.091
+      },
+      "api_ms": {
+        "create_order": {
+          "count": 898,
+          "p50": 9.3,
+          "p95": 21.7,
+          "max": 47.9,
+          "errors": 0
+        },
+        "report_location": {
+          "count": 6750,
+          "p50": 8.5,
+          "p95": 20.7,
+          "max": 54.7,
+          "errors": 0
+        },
+        "list_orders": {
+          "count": 4064,
+          "p50": 7.5,
+          "p95": 18.2,
+          "max": 52.7,
+          "errors": 0
+        },
+        "set_status": {
+          "count": 2348,
+          "p50": 10.2,
+          "p95": 23.1,
+          "max": 44.4,
+          "errors": 0
+        }
+      },
+      "cpu_cores": {
+        "gateway": 0.92,
+        "auth": 0.0,
+        "orders": 0.69,
+        "location": 0.71,
+        "realtime": 0.16,
+        "dispatch": 0.31,
+        "postgres": 2.18,
+        "redis": 0.11,
+        "rabbitmq": 0.41,
+        "sim": 1.29
+      }
+    }
+  ],
+  "outages": [],
+  "invariants": {
+    "orders_assigned_twice": 0,
+    "couriers_with_overlapping_orders": 0,
+    "orders_left_pending": 0,
+    "accepted_orders_missing": 0,
+    "orders_beyond_requests": 0,
+    "keys_with_two_orders": 0,
+    "projection_mismatches": 0,
+    "events_never_published": 0
+  },
+  "passed": true
+}

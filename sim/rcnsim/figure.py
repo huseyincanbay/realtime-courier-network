@@ -7,8 +7,13 @@ from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
-EARLIER = (("first run", 30.4), ("fix 1 · every courier in range", 0.975))
-LATEST = "fix 2 · publisher woken on commit"
+EARLIER = (
+    ("first run", 30.4),
+    ("fix 1 · every courier in range", 0.975),
+    ("fix 2 · publisher woken on commit", 0.077),
+)
+LATEST = "fix 3 · connections kept open"
+CROWDED = 170.0
 
 WIDTH = 840
 HEIGHT = 232
@@ -89,7 +94,7 @@ def track(theme: Theme, latest: float) -> str:
     points = [*EARLIER, (LATEST, latest)]
     places = [position(seconds) for _, seconds in points]
     parts = [
-        f'<text x="0" y="134" font-size="12" fill="{theme.secondary}">'
+        f'<text x="{WIDTH}" y="134" font-size="12" text-anchor="end" fill="{theme.secondary}">'
         "p95 time to assign in the baseline scenario, log scale</text>"
     ]
     for seconds, name in TICKS:
@@ -111,14 +116,17 @@ def track(theme: Theme, latest: float) -> str:
             f'stroke="{theme.muted}" stroke-width="1.5" stroke-linecap="round" '
             'stroke-linejoin="round"/>'
         )
-    for (name, seconds), at in zip(points, places, strict=True):
+    raised = [False]
+    for older, newer in pairwise(places):
+        raised.append(older - newer < CROWDED and not raised[-1])
+    for (name, seconds), at, lifted in zip(points, places, raised, strict=True):
         fill = theme.accent if name == LATEST else theme.muted
         parts.append(
             f'<circle cx="{at}" cy="188" r="6" fill="{fill}" stroke="{theme.surface}" '
             'stroke-width="2"/>'
             f'<text x="{at}" y="172" font-size="13" font-weight="600" text-anchor="middle" '
             f'fill="{theme.primary}">{duration(seconds)}</text>'
-            f'<text x="{at}" y="155" font-size="11.5" text-anchor="middle" '
+            f'<text x="{at}" y="{139 if lifted else 155}" font-size="11.5" text-anchor="middle" '
             f'fill="{theme.secondary}">{name}</text>'
         )
     return "".join(parts)
