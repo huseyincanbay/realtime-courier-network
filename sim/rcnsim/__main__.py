@@ -30,6 +30,7 @@ from .broker import Broker
 from .faults import Docker, FaultEvent, inject
 from .figure import draw
 from .measure import measure
+from .pushes import Inbox, close_sockets, open_sockets
 from .report import headline, table, write
 from .scenario import Scenario, load
 from .world import Clock, Point, arrivals, courier_starts
@@ -124,6 +125,8 @@ async def run(scenario: Scenario) -> int:
         password=os.environ["DB_PASSWORD"],
         database=os.environ["DB_NAME"],
     )
+    inbox = Inbox()
+    sockets: list[asyncio.Task[None]] = []
     try:
         for name in SERVICES:
             running = await docker.replicas(name)
@@ -142,6 +145,10 @@ async def run(scenario: Scenario) -> int:
         present = await api.couriers_near(customers[0].token, centre, DISPATCH_REACH_M)
         if present:
             raise SystemExit(f"{present} couriers are already online around this region")
+
+        sockets = await open_sockets(os.environ["REALTIME_URL"], customers, inbox, 10.0)
+        if inbox.connected != len(customers):
+            raise SystemExit(f"{inbox.connected} of {len(customers)} sockets connected")
 
         await broker.tap()
         started_at = datetime.now(UTC).isoformat(timespec="seconds")
@@ -194,6 +201,7 @@ async def run(scenario: Scenario) -> int:
             stats,
             [account.id for account in customers],
             ledger,
+            inbox,
             fleet_counts,
             usage.result(),
             fault_events,
@@ -211,6 +219,7 @@ async def run(scenario: Scenario) -> int:
             **summary,
         }
     finally:
+        await close_sockets(sockets)
         await broker.untap()
         await broker.close()
         await database.close()

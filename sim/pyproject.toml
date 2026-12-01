@@ -3,7 +3,7 @@ name = "rcnsim"
 version = "0.1.0"
 description = "Load simulator for realtime-courier-network"
 requires-python = ">=3.13"
-dependencies = ["asyncpg==0.30.0", "httpx==0.28.1"]
+dependencies = ["asyncpg==0.30.0", "httpx==0.28.1", "websockets==15.0.1"]
 
 [build-system]
 requires = ["setuptools>=75"]

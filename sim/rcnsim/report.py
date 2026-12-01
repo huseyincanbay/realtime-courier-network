@@ -82,6 +82,19 @@ def table(folder: Path, scenarios: Path) -> str:
     return "\n".join(lines)
 
 
+def pushes(report: dict[str, Any]) -> str:
+    created = report["order_created"]
+    status = report["order_status"]
+    assigned = report["order_assigned"]
+    return (
+        f"pushes: created {created['count']} of {created['expected']} "
+        f"p50 {shown(created['p50'], ' ms')} p95 {shown(created['p95'], ' ms')}, "
+        f"status {status['count']} of {status['expected']} "
+        f"p50 {shown(status['p50'], ' ms')} p95 {shown(status['p95'], ' ms')}, "
+        f"assigned {assigned['count']} of {assigned['expected']}"
+    )
+
+
 def headline(summary: dict[str, Any]) -> str:
     orders = summary["orders"]
     assign = summary["time_to_assign_s"]
@@ -96,6 +109,7 @@ def headline(summary: dict[str, Any]) -> str:
         f"generator lag p95 {shown(summary['generator']['schedule_lag_ms']['p95'], ' ms')}, "
         f"courier ticks skipped {summary['generator']['courier_ticks_skipped']} "
         f"of {summary['generator']['courier_ticks']}",
+        pushes(summary["pushes"]),
         "published more than once: "
         + ", ".join(f"{name} {count}" for name, count in summary["duplicate_publishes"].items()),
     ]

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import time
 from dataclasses import dataclass, field
 from enum import Enum
 
@@ -32,6 +33,7 @@ class Job:
 class Ledger:
     lag: list[float] = field(default_factory=list)
     accepted: list[str] = field(default_factory=list)
+    asked: dict[str, float] = field(default_factory=dict)
     split_keys: list[str] = field(default_factory=list)
 
 
@@ -68,10 +70,12 @@ async def place_orders(
 
     async def place(index: int, arrival: Arrival) -> None:
         key = f"{run_id}-{index}" if copies > 1 else None
+        asked = time.time()
         answers = await asyncio.gather(*(send(arrival, key, delay) for delay in delays))
         order_ids = {answer for answer in answers if answer is not None}
         if order_ids:
             ledger.accepted.append(min(order_ids))
+            ledger.asked[min(order_ids)] = asked
         if key is not None and len(order_ids) > 1:
             ledger.split_keys.append(key)
 

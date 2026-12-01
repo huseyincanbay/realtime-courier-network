@@ -10,6 +10,7 @@ from typing import Any
 from .agents import Ledger
 from .api import Sample, Stats
 from .faults import RESTORE, FaultEvent
+from .pushes import Inbox
 from .scenario import Scenario
 
 IN_PROGRESS = {"assigned", "picked_up", "in_transit"}
@@ -283,12 +284,50 @@ def api_report(stats: Stats) -> dict[str, Any]:
     return report
 
 
+def push_report(
+    inbox: Inbox, ledger: Ledger, rows: Sequence[Outcome], events: Sequence[Any]
+) -> dict[str, Any]:
+    kept = {row.id for row in rows}
+    arrived: dict[tuple[str, str, str | None], float] = {}
+    for push in inbox.pushes:
+        arrived.setdefault((push.event, push.order_id, push.status), push.at)
+    recorded = {
+        (e["order_id"], e["new_status"]): e["created"]
+        for e in events
+        if e["new_status"] is not None and e["order_id"] in kept
+    }
+    created = [
+        at - ledger.asked[order_id]
+        for (event, order_id, _), at in arrived.items()
+        if event == "order:created" and order_id in ledger.asked
+    ]
+    status = [
+        at - recorded[(order_id, new_status)]
+        for (event, order_id, new_status), at in arrived.items()
+        if event == "order:status" and (order_id, new_status) in recorded
+    ]
+    assigned = sum(
+        event == "order:assigned" and order_id in kept for event, order_id, _ in arrived
+    )
+    return {
+        "sockets": inbox.connected,
+        "reconnects": inbox.reconnects,
+        "order_created": {"expected": len(ledger.asked), **spread(created, 1000.0, 1)},
+        "order_assigned": {
+            "expected": sum(row.assigned is not None for row in rows),
+            "count": assigned,
+        },
+        "order_status": {"expected": len(recorded), **spread(status, 1000.0, 1)},
+    }
+
+
 async def measure(
     database: Any,
     scenario: Scenario,
     stats: Stats,
     customer_ids: list[str],
     ledger: Ledger,
+    inbox: Inbox,
     fleet_counts: dict[str, int],
     usage: list[dict[str, float]],
     fault_events: list[FaultEvent],
@@ -350,6 +389,7 @@ async def measure(
             exchange: count - stored[exchange] for exchange, count in delivered.items()
         },
         "api_ms": api_report(stats),
+        "pushes": push_report(inbox, ledger, rows, events),
         "steps": [
             {
                 "orders_per_s": step.orders_per_s,

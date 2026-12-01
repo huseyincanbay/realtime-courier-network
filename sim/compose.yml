@@ -8,6 +8,7 @@ services:
     profiles: ['sim']
     environment:
       GATEWAY_URL: http://gateway:4000/api/v1
+      REALTIME_URL: ws://realtime:3004
       DB_HOST: postgres
       DB_PORT: 5432
       DB_USER: postgres
