@@ -29,6 +29,10 @@ class Stats:
     def record(self, name: str, at: float, seconds: float, status: int) -> None:
         self.samples.setdefault(name, []).append(Sample(at, seconds, status))
 
+    def merge(self, samples: dict[str, list[Sample]]) -> None:
+        for name, more in samples.items():
+            self.samples.setdefault(name, []).extend(more)
+
 
 class Api:
     def __init__(self, base_url: str, stats: Stats) -> None:

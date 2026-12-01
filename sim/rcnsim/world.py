@@ -26,12 +26,12 @@ class Arrival:
 
 
 class Clock:
-    def __init__(self) -> None:
-        self._zero = time.monotonic()
-        self.wall_zero = time.time()
+    def __init__(self, zero: float | None = None) -> None:
+        self.zero = time.monotonic() if zero is None else zero
+        self.wall_zero = time.time() - (time.monotonic() - self.zero)
 
     def now(self) -> float:
-        return time.monotonic() - self._zero
+        return time.monotonic() - self.zero
 
     async def sleep_until(self, at_s: float) -> None:
         delay = at_s - self.now()

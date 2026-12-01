@@ -13,6 +13,7 @@ from .faults import RESTORE, FaultEvent
 from .scenario import Scenario
 
 IN_PROGRESS = {"assigned", "picked_up", "in_transit"}
+STEP_CALLS = ("create_order", "report_location", "list_orders", "set_status")
 
 ORDERS = """
 SELECT id::text AS id,
@@ -260,6 +261,14 @@ def outage_report(
     }
 
 
+def calls_between(stats: Stats, name: str, began: float, ended: float) -> dict[str, Any]:
+    calls = [s for s in stats.samples.get(name, []) if began <= s.at < ended]
+    return {
+        **spread([s.seconds for s in calls], scale=1000.0, digits=1),
+        "errors": sum(failed(s) for s in calls),
+    }
+
+
 def api_report(stats: Stats) -> dict[str, Any]:
     report: dict[str, Any] = {}
     for name, samples in sorted(stats.samples.items()):
@@ -280,6 +289,8 @@ async def measure(
     stats: Stats,
     customer_ids: list[str],
     ledger: Ledger,
+    fleet_counts: dict[str, int],
+    usage: list[dict[str, float]],
     fault_events: list[FaultEvent],
     delivered: dict[str, int],
     database_zero: float,
@@ -330,6 +341,7 @@ async def measure(
             "requests_per_order": scenario.copies,
             "accepted": len(ledger.accepted),
             "schedule_lag_ms": spread(ledger.lag, scale=1000.0, digits=1),
+            **fleet_counts,
         },
         "orders": order_counts(rows),
         **timings(rows),
@@ -346,6 +358,13 @@ async def measure(
                 "time_to_assign_s": timings([row for row in rows if row.step == index])[
                     "time_to_assign_s"
                 ],
+                "api_ms": {
+                    name: calls_between(
+                        stats, name, boundaries[index] - step.for_s, boundaries[index]
+                    )
+                    for name in STEP_CALLS
+                },
+                "cpu_cores": usage[index],
             }
             for index, step in enumerate(scenario.demand)
         ],

@@ -4,12 +4,13 @@ import asyncio
 from dataclasses import dataclass, field
 from enum import Enum
 
-from .api import Account, Api
+from .api import Account, Api, Sample, Stats
 from .scenario import Couriers
 from .world import Arrival, Clock, Point, step_towards
 
 RETRY_GAP_S = 0.3
 GIVE_UP = {400, 403, 404}
+COURIERS_PER_PROCESS = 150
 
 
 class Phase(Enum):
@@ -32,6 +33,20 @@ class Ledger:
     lag: list[float] = field(default_factory=list)
     accepted: list[str] = field(default_factory=list)
     split_keys: list[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class Shift:
+    account: Account
+    start: Point
+    first_tick_s: float
+
+
+@dataclass(frozen=True)
+class FleetReport:
+    samples: dict[str, list[Sample]]
+    ticks: int
+    ticks_skipped: int
 
 
 async def place_orders(
@@ -80,20 +95,17 @@ async def find_job(api: Api, account: Account) -> Job | None:
 
 
 async def drive(
-    api: Api,
-    account: Account,
-    start: Point,
-    config: Couriers,
-    clock: Clock,
-    first_tick_s: float,
-    until_s: float,
-) -> None:
-    position = start
+    api: Api, shift: Shift, config: Couriers, clock: Clock, until_s: float
+) -> tuple[int, int]:
+    account = shift.account
+    position = shift.start
     phase = Phase.IDLE
     job: Job | None = None
     ready_at = 0.0
     reach_m = config.speed_mps * config.tick_s
-    tick_at = first_tick_s
+    tick_at = shift.first_tick_s
+    ticks = 0
+    skipped = 0
 
     async def advance(status: str, then: Phase) -> Phase:
         assert job is not None
@@ -124,4 +136,35 @@ async def drive(
                 phase = await advance("delivered", Phase.IDLE)
         if job is not None and phase is Phase.LOADED:
             phase = await advance("in_transit", Phase.TO_DROPOFF)
+        ticks += 1
         tick_at += config.tick_s
+        behind = int((clock.now() - tick_at) / config.tick_s)
+        if behind > 0:
+            skipped += behind
+            tick_at += behind * config.tick_s
+    return ticks, skipped
+
+
+async def drive_all(
+    base_url: str, shifts: list[Shift], config: Couriers, zero: float, until_s: float
+) -> FleetReport:
+    stats = Stats()
+    api = Api(base_url, stats)
+    clock = Clock(zero)
+    try:
+        counts = await asyncio.gather(
+            *(drive(api, shift, config, clock, until_s) for shift in shifts)
+        )
+    finally:
+        await api.close()
+    return FleetReport(
+        samples=stats.samples,
+        ticks=sum(ticks for ticks, _ in counts),
+        ticks_skipped=sum(skipped for _, skipped in counts),
+    )
+
+
+def drive_fleet(
+    base_url: str, shifts: list[Shift], config: Couriers, zero: float, until_s: float
+) -> FleetReport:
+    return asyncio.run(drive_all(base_url, shifts, config, zero, until_s))

@@ -53,7 +53,7 @@ class Docker:
             await asyncio.sleep(0.5)
         raise RuntimeError(f"{' '.join(command)} kept failing on {target}")
 
-    async def replicas(self, service: str) -> int:
+    async def running(self, service: str) -> list[str]:
         if self._project is None:
             me = (await self._http.get(f"/containers/{socket.gethostname()}/json")).json()
             self._project = me["Config"]["Labels"]["com.docker.compose.project"]
@@ -66,7 +66,20 @@ class Docker:
             params={"filters": json.dumps({"label": labels, "status": ["running"]})},
         )
         response.raise_for_status()
-        return len(response.json())
+        return [container["Id"] for container in response.json()]
+
+    async def replicas(self, service: str) -> int:
+        return len(await self.running(service))
+
+    async def cpu_seconds(self, service: str) -> float:
+        used = 0
+        for container in await self.running(service):
+            response = await self._http.get(
+                f"/containers/{container}/stats", params={"stream": "false", "one-shot": "true"}
+            )
+            if response.status_code == 200:
+                used += response.json()["cpu_stats"]["cpu_usage"]["total_usage"]
+        return used / 1e9
 
     async def host(self) -> dict[str, Any]:
         info = (await self._http.get("/info")).json()

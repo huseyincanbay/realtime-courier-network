@@ -1,19 +1,30 @@
 from __future__ import annotations
 
 import asyncio
+import math
 import os
 import random
 import secrets
 import sys
 import time
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict
 from datetime import UTC, datetime
+from itertools import pairwise
+from multiprocessing import get_context
 from pathlib import Path
 
 import asyncpg
 import httpx
 
-from .agents import Ledger, drive, place_orders
+from .agents import (
+    COURIERS_PER_PROCESS,
+    FleetReport,
+    Ledger,
+    Shift,
+    drive_fleet,
+    place_orders,
+)
 from .api import Account, Api, Stats
 from .broker import Broker
 from .faults import Docker, FaultEvent, inject
@@ -31,8 +42,10 @@ SERVICES = {
     "realtime": 3004,
     "dispatch": 3005,
 }
+WATCHED = (*SERVICES, "postgres", "redis", "rabbitmq", "sim")
 DISPATCH_REACH_M = 15000
 SETTLE_S = 4.0
+ENROLL_AT_ONCE = 16
 RESULTS = Path(os.environ.get("RESULTS_DIR", "/results"))
 
 
@@ -57,12 +70,39 @@ async def wait_until_ready(seconds: float) -> None:
 
 
 async def enroll(api: Api, run_id: str, role: str, count: int, password: str) -> list[Account]:
-    accounts = await asyncio.gather(
-        *(api.register(f"sim-{run_id}-{role}-{n}@rcn.dev", password, role) for n in range(count))
-    )
+    gate = asyncio.Semaphore(ENROLL_AT_ONCE)
+
+    async def one(n: int) -> Account | None:
+        async with gate:
+            return await api.register(f"sim-{run_id}-{role}-{n}@rcn.dev", password, role)
+
+    accounts = await asyncio.gather(*(one(n) for n in range(count)))
     if any(account is None for account in accounts):
         raise SystemExit(f"could not register every {role}")
     return [account for account in accounts if account is not None]
+
+
+async def cpu_by_step(docker: Docker, clock: Clock, edges: list[float]) -> list[dict[str, float]]:
+    readings: list[tuple[float, list[float]]] = []
+    for edge in edges:
+        await clock.sleep_until(edge)
+        used = await asyncio.gather(*(docker.cpu_seconds(name) for name in WATCHED))
+        readings.append((clock.now(), used))
+    return [
+        {
+            name: round(max(after - before, 0.0) / (ended - began), 2)
+            for name, before, after in zip(WATCHED, first, second)
+        }
+        for (began, first), (ended, second) in pairwise(readings)
+    ]
+
+
+async def run_fleet(
+    pool: ProcessPoolExecutor, shifts: list[Shift], scenario: Scenario, zero: float, until_s: float
+) -> FleetReport:
+    return await asyncio.get_running_loop().run_in_executor(
+        pool, drive_fleet, os.environ["GATEWAY_URL"], shifts, scenario.couriers, zero, until_s
+    )
 
 
 async def run(scenario: Scenario) -> int:
@@ -112,18 +152,38 @@ async def run(scenario: Scenario) -> int:
         offset = scenario.warmup_s
         end = offset + scenario.duration_s + scenario.drain_s
         spacing = scenario.couriers.tick_s / scenario.couriers.count
+        shifts = [
+            Shift(account, start, index * spacing)
+            for index, (account, start) in enumerate(zip(couriers, starts))
+        ]
+        processes = math.ceil(len(shifts) / COURIERS_PER_PROCESS)
+        edges = [offset]
+        for step in scenario.demand:
+            edges.append(edges[-1] + step.for_s)
 
-        async with asyncio.TaskGroup() as group:
-            for index, (account, start) in enumerate(zip(couriers, starts)):
+        with ProcessPoolExecutor(processes, mp_context=get_context("spawn")) as pool:
+            async with asyncio.TaskGroup() as group:
+                fleets = [
+                    group.create_task(
+                        run_fleet(pool, shifts[n::processes], scenario, clock.zero, end)
+                    )
+                    for n in range(processes)
+                ]
                 group.create_task(
-                    drive(api, account, start, scenario.couriers, clock, index * spacing, end)
+                    place_orders(
+                        api, customers, schedule, clock, offset, scenario.copies, run_id, ledger
+                    )
                 )
-            group.create_task(
-                place_orders(
-                    api, customers, schedule, clock, offset, scenario.copies, run_id, ledger
-                )
-            )
-            group.create_task(inject(docker, scenario.faults, clock, offset, fault_events))
+                group.create_task(inject(docker, scenario.faults, clock, offset, fault_events))
+                usage = group.create_task(cpu_by_step(docker, clock, edges))
+        reports = [fleet.result() for fleet in fleets]
+        for report in reports:
+            stats.merge(report.samples)
+        fleet_counts = {
+            "courier_processes": processes,
+            "courier_ticks": sum(report.ticks for report in reports),
+            "courier_ticks_skipped": sum(report.ticks_skipped for report in reports),
+        }
         await asyncio.sleep(SETTLE_S)
         delivered = await broker.drain()
 
@@ -134,6 +194,8 @@ async def run(scenario: Scenario) -> int:
             stats,
             [account.id for account in customers],
             ledger,
+            fleet_counts,
+            usage.result(),
             fault_events,
             delivered,
             database_zero,
