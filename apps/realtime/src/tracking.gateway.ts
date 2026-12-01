@@ -81,9 +81,7 @@ export class TrackingGateway
 
   emitToUser(userId: string, event: string, payload: unknown): void {
     for (const socketId of this.rooms.socketsOf(userId)) {
-      if (this.rooms.canEmit(socketId)) {
-        this.server.to(socketId).emit(event, payload);
-      }
+      this.server.to(socketId).emit(event, payload);
     }
   }
 
