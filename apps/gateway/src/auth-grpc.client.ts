@@ -3,7 +3,7 @@ import { ClientGrpc, ClientProxyFactory, Transport } from '@nestjs/microservices
 import { ConfigService } from '@nestjs/config';
 import { join } from 'path';
 import { Observable, firstValueFrom } from 'rxjs';
-import { CircuitBreaker, CircuitOpenError } from '@rcn/runtime';
+import { CircuitBreaker, CircuitOpenError, GRPC_ROUND_ROBIN } from '@rcn/runtime';
 import { INT_TO_ROLE } from '@rcn/types';
 
 interface RawUser {
@@ -52,6 +52,7 @@ export class AuthGrpcClient implements OnModuleInit {
         package: 'auth',
         protoPath: join(__dirname, '../../../proto/auth.proto'),
         url,
+        channelOptions: GRPC_ROUND_ROBIN,
         loader: { keepCase: true, longs: String, enums: Number, defaults: true },
       },
     }) as unknown as ClientGrpc;

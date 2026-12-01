@@ -3,7 +3,7 @@ import { ClientGrpc, ClientProxyFactory, Transport } from '@nestjs/microservices
 import { ConfigService } from '@nestjs/config';
 import { join } from 'path';
 import { Observable, firstValueFrom } from 'rxjs';
-import { CircuitBreaker } from '@rcn/runtime';
+import { CircuitBreaker, GRPC_ROUND_ROBIN } from '@rcn/runtime';
 
 interface RawCourier {
   courier_id: string;
@@ -50,6 +50,7 @@ export class LocationGrpcClient implements OnModuleInit {
         package: 'location',
         protoPath: join(__dirname, '../../../proto/location.proto'),
         url,
+        channelOptions: GRPC_ROUND_ROBIN,
         loader: { keepCase: true, longs: String, enums: Number, defaults: true },
       },
     }) as unknown as ClientGrpc;
