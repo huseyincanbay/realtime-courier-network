@@ -11,4 +11,4 @@ WORKDIR /app
 ARG APP_DIR
 ENV APP_DIR=${APP_DIR}
 COPY --from=builder /app ./
-CMD ["sh", "-c", "node apps/$APP_DIR/dist/main.js"]
+CMD ["sh", "-c", "exec node apps/$APP_DIR/dist/main.js"]
