@@ -16,5 +16,6 @@ export function typeOrmOptions(
     entities: entities as never,
     synchronize: isProduction ? false : process.env.DB_SYNCHRONIZE !== 'false',
     ssl: isProduction ? { rejectUnauthorized: true } : false,
+    extra: { idleTimeoutMillis: 300000 },
   };
 }
