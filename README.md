@@ -152,8 +152,15 @@ dependency, around every gRPC call. Five failures open it and it fails fast for
 thirty seconds; then one success closes it and one failure opens it again.
 Redis gets the same treatment on the request path: the gateway and auth send
 commands without an offline queue, so an outage is an immediate refusal
-instead of a held request. The consumers do the opposite and wait for Redis,
-because a message that fails is dead-lettered.
+instead of a held request. A token that cannot be checked is answered 503,
+not 401; a bad one is still 401. The consumers do the opposite and wait for
+Redis, because a message that fails is dead-lettered.
+
+**A gateway with no state of its own.** The rate-limit counter, the token cache
+and the idempotency records all live in Redis, so every gateway copy sees the
+same ones. The gateway looks up every address behind a service name and
+rotates requests across them, skipping a copy that refuses a connection; the
+gRPC clients use round-robin for the same reason.
 
 **A pessimistic row lock over optimistic versioning.** A status transition reads
 its order `FOR UPDATE` inside the transaction, so two concurrent updates
@@ -283,12 +290,13 @@ pinned as online and ages out like a real one until the next `pnpm seed`.
 ## Load simulation
 
 `sim/` holds a Python simulator that drives the Docker stack through the
-gateway like any other client: seeded demand on an open-loop schedule, thirty
-courier agents that report positions and deliver, and faults injected by
-stopping containers. It reads the outcome from Postgres and fails the run if an
-invariant breaks: an order assigned twice or left pending, a courier holding
-two orders, an event never published. A queue bound to the exchanges for the
-run counts events published more than once.
+gateway like any other client: seeded demand on an open-loop schedule, courier
+agents that report positions and deliver, a socket per customer that listens
+for pushes, and faults injected by stopping containers. It reads the outcome
+from Postgres and fails the run if an invariant breaks: an order assigned twice
+or left pending, a courier holding two orders, an event never published. A
+queue bound to the exchanges for the run counts events published more than
+once, and every step records the CPU each service used.
 
 ```
 pnpm sim:up
@@ -298,17 +306,22 @@ pnpm sim scenarios/baseline.toml
 | Scenario | What it does | Orders | Time to assign p50 / p95 | Duplicate publishes | Invariant violations |
 |---|---|---|---|---|---|
 | auth-outage | auth stopped for 30 s | 123 | 0.010 s / 0.080 s | 0 | 0 |
-| baseline | 0.8 orders a second for two minutes | 85 | 0.010 s / 0.077 s | 0 | 0 |
+| baseline | 0.8 orders a second for two minutes | 85 | 0.009 s / 0.022 s | 0 | 0 |
 | broker-outage | RabbitMQ stopped for 15 s | 74 | 2.636 s / 21.764 s | 0 | 0 |
+| ceiling | 900 couriers; 10, 20, 40, then 60 orders a second | 1979 | 0.017 s / 0.038 s | 0 | 0 |
+| ceiling-scaled | three copies of gateway, orders, location and dispatch under the ceiling load | 1929 | 0.030 s / 0.095 s | 0 | 0 |
 | dispatch-kill | dispatch killed for 10 s | 76 | 0.010 s / 7.407 s | 0 | 0 |
 | ramp | 0.6, 1.2, then 1.8 orders a second | 132 | 0.011 s / 19.535 s | 0 | 0 |
 | redis-outage | Redis killed for 15 s and brought back empty | 63 | 0.010 s / 0.082 s | 0 | 0 |
 | retry-storm | every order sent three times under one idempotency key | 63 | 0.009 s / 0.072 s | 0 | 0 |
-| scale-out | three copies of each worker, RabbitMQ stopped for 15 s | 68 | 0.017 s / 26.673 s | 0 | 0 |
+| scale-out | three copies of each worker, RabbitMQ stopped for 15 s | 68 | 0.034 s / 26.681 s | 0 | 0 |
 
-Thirty couriers on one machine (local Docker, 10 CPUs, 7.7 GB), moving at
-150 m/s so a run takes two to four minutes. The order API answers within 30 ms
-at p95 in every run; full summaries are in `sim/results`.
+One machine (local Docker, 10 CPUs, 7.7 GB; an Apple M4 with four fast cores
+and six slow ones). Thirty couriers except in the two ceiling runs, which split
+900 across six processes; couriers move fast enough that a run takes two to
+four minutes. Baseline, scale-out and the ceiling runs were measured on the
+latest code and the other six a few commits earlier; each summary in
+`sim/results` names its commit.
 
 What the runs show:
 
@@ -329,10 +342,21 @@ What the runs show:
   order: Postgres refuses it, and dispatch rebuilds the lock from the row that
   did.
 - **Repeats are absorbed.** 189 requests under 63 idempotency keys made 63
-  orders, and three competing copies of each worker, started with
-  `pnpm sim:scale`, published no event twice. HTTP stayed on one copy of orders
-  and of location, so what competes there is the queue consumers and the
-  outbox publishers.
+  orders, and three competing copies of gateway, orders, location and
+  dispatch, started with `pnpm sim:scale`, published no event twice.
+- **The ceiling is one gateway process.** 900 couriers reporting every two
+  seconds and 60 orders a second, about 940 requests a second, go through one
+  copy of each service with the order API at 26 ms p95 and all 1,979 orders
+  delivered. The gateway then uses 0.9 of a core; orders and location 0.7,
+  Postgres two of ten.
+- **Three copies prove the guarantees, not more capacity.** The same load
+  spread over three copies of four services breaks no invariant, but it is
+  slower, not faster: the order API median goes from 8 ms to 21 ms. The stack
+  already uses more cores than the machine has fast ones, so splitting the
+  work only adds overhead. More throughput takes more machines.
+- **Pushes arrive, and quickly.** In the ceiling run each customer's socket
+  heard all 1,979 orders created, 31 ms after the request was sent at p95, and
+  all 5,937 status changes, 20 ms after the courier's update was recorded.
 
 And what they changed in the code:
 
@@ -346,6 +370,11 @@ And what they changed in the code:
 | redis-outage | requests hung for the client's 5-second timeout and 7 orders were created after their client gave up | gateway and auth refuse at once | refused in under 10 ms |
 | redis-outage | an order accepted as Redis died was dead-lettered and never assigned: dispatch gave up on Redis after ten seconds | the consumers wait for Redis | assigned when Redis returns |
 | ramp | at 1.8 orders a second a quarter of the orders waited out a fixed 30 s retry, some twice, while couriers were released every second | the next courier released takes the oldest waiting order | worst wait 60 s to 22 s |
+| ceiling | 2,900 of 71,875 requests timed out from the sixtieth second on: the in-memory rate limiter rebuilt its list of timers at every expiry and took 41% of the gateway's thread | count the hits in Redis | none failed |
+| ceiling | 203 of 1,979 "order created" pushes never arrived: a push that followed another to the same socket within 50 ms was dropped | no throttle on order notifications | 1,979 of 1,979 |
+| scale-out | with requests spread over three copies, 40% of the orders outside the outage paid about 55 ms: the pool closed a database connection idle for ten seconds and opened a new one | keep pooled connections for five minutes | baseline p95 0.077 s to 0.022 s |
+| auth-outage | a request whose token could not be checked got 401, as if the token were bad | auth reports "cannot check" apart from "invalid" | 503 |
+| auth-outage | `docker stop` killed every service (exit 137): node ran under a shell and never saw the signal | start node with `exec` | clean exit within 2 s |
 
 ## Deliberately out of scope
 
@@ -362,9 +391,13 @@ Left out on purpose, each with an obvious production home:
 - **Durable idempotency keys.** They live in Redis for a day, so a Redis that
   loses its memory forgets which requests it has already answered. A table in
   Postgres is where they would go.
-- **Multi-node and Kubernetes.** Everything runs on one machine. The scale-out
-  scenario runs three copies of each worker there; separate nodes, a load
-  balancer and an orchestrator are the production step.
+- **Multi-node and Kubernetes.** Everything runs on one machine, where three
+  copies prove correctness but cannot add throughput. Separate nodes, a load
+  balancer in front of the gateways and an orchestrator are the production
+  step, and so is a shared Socket.IO adapter: realtime runs as one copy.
+- **Outbox pruning.** Published rows are kept. Location updates go through the
+  outbox too, 450 rows a second at 900 couriers, so a job that deletes what has
+  been published is needed before this runs for long.
 - **Broad test coverage.** The pure core, the circuit breaker and the order
   state machine, is unit-tested, and the simulator checks the invariants under
   load; integration suites are left for a real deployment.
